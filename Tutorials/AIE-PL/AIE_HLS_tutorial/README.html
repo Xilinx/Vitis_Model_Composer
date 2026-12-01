@@ -40,9 +40,6 @@
 <p>The interfaces between the AI Engine and HLS parts of the design are initially implemented with placeholder blocks. In this tutorial, we will see how to replace these placeholders with the <strong>HLS to AIE</strong> and <strong>AIE to HLS</strong> blocks.</p>
 <h2 id="hls-kernel-block">HLS Kernel Block</h2>
 <p>In order to interface a PL kernel written in HLS with an AI Engine design, the PL kernel must be brought into Vitis Model Composer using the <strong>HLS Kernel</strong> block. This block lets you import HLS C/C++ code that is compiled and executed when simulating the Simulink model. The simulation of the HLS Kernel in Simulink is not cycle-accurate.</p>
-<blockquote>
-<p><strong>IMPORTANT:</strong> Vitis Model Composer also allows you to import HLS code into your design using the <code>xmcImportFunction</code>, or to build a design out of blocks from the HLS block library. <strong>These approaches are not supported for connecting an HLS design to the AI Engine.</strong> For a detailed discussion on the differences between these approaches and using the <strong>HLS Kernel</strong> block, see <a href="https://docs.xilinx.com/r/en-US/ug1483-model-composer-sys-gen-user-guide/Interconnecting-AI-Engines-and-HLS-Kernels">Interconnecting AI Engines and HLS Kernels</a> in the Vitis Model Composer User Guide. </p>
-</blockquote>
 <ol start="5">
 <li>Focus on the <strong>HLS_passthrough</strong> block on the canvas.</li>
 </ol>
