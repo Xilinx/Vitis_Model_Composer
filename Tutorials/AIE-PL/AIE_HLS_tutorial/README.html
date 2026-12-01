@@ -27,17 +27,21 @@
 <li><strong>Other Displays -> Signals & Ports -> Signal Dimensions</strong></li>
 <li><strong>Other Displays -> Signals & Ports -> Port Data Types</strong>.</li>
 </ul>
-<ol>
+<ol start="3">
 <li><p>On the <strong>Modeling tab</strong>, select <strong>Update Model</strong>.</p></li>
 <li><p>Open the <strong>Timing Legend</strong> by pressing <code>Ctrl+J</code>.</p></li>
 </ol>
+<p>For the model as provided, with the two placeholder blocks still in place, the Timing Legend lists three discrete rates: <strong>D1</strong> (1 ns, red), <strong>D2</strong> (2 ns, green), and <strong>D3</strong> (16 ns, blue), as shown in step 5 below.</p>
+<blockquote>
+<p><strong>NOTE:</strong> The 1 ns rate (<strong>D1</strong>) exists only inside the <strong>HLS to AIE Placeholder</strong> subsystem, which stands in for the AI Engine side of the interface. There, the AI Engine consumes one <code>cint16</code> value every 1 ns (1 GHz), whereas the PL side produces one <code>uint64</code> value every 2 ns (500 MHz). Both rates describe the same stream: 8 <code>uint64</code> values (8 x 2 ns) carry the same 16 <code>cint16</code> values (16 x 1 ns) in 16 ns. The <strong>HLS to AIE</strong> and <strong>AIE to HLS</strong> blocks operate on whole vectors, so the Simulink sample time at the interface is the 16 ns vector period, and the per-element 1 ns rate is not represented in the model. When you replace the placeholders later in this tutorial, <strong>D1</strong> disappears and the legend is renumbered to two rates: <strong>D1</strong> (2 ns, red) for the input signal and <strong>D2</strong> (16 ns, green) for the HLS Kernel and AI Engine signals. The <code>D&lt;n&gt;</code> labels and colors change accordingly. The Timing Legend shown after step 17 reflects the updated rates.</p>
+</blockquote>
 <p>This model implements a simple passthrough design that sends integer data from the PL to the AI Engine and back.</p>
 <p><img src="./Images/model1.png" alt="" /></p>
 <p>The interfaces between the AI Engine and HLS parts of the design are initially implemented with placeholder blocks. In this tutorial, we will see how to replace these placeholders with the <strong>HLS to AIE</strong> and <strong>AIE to HLS</strong> blocks.</p>
 <h2 id="hls-kernel-block">HLS Kernel Block</h2>
 <p>In order to interface a PL kernel written in HLS with an AI Engine design, the PL kernel must be brought into Vitis Model Composer using the <strong>HLS Kernel</strong> block. This block lets you import HLS C/C++ code that is compiled and executed when simulating the Simulink model. The simulation of the HLS Kernel in Simulink is not cycle-accurate.</p>
 <blockquote>
-<p><strong>IMPORTANT:</strong> Vitis Model Composer also allows you to import HLS code into your design using the <code>xmcImportFunction</code>, or to build a design out of blocks from the HLS block library. <strong>These approaches are not supported for connecting an HLS design to the AI Engine.</strong> For a detailed discussion on the differences between these approaches and using the <strong>HLS Kernel</strong> block, see <a href="https://docs.xilinx.com/r/en-US/ug1483-model-composer-sys-gen-user-guide/Interconnecting-AI-Engines-and-HLS-Kernels">Interconnecting AI Engines and HLS Kernels</a> in the Vitis Model Compouser User Guide. </p>
+<p><strong>IMPORTANT:</strong> Vitis Model Composer also allows you to import HLS code into your design using the <code>xmcImportFunction</code>, or to build a design out of blocks from the HLS block library. <strong>These approaches are not supported for connecting an HLS design to the AI Engine.</strong> For a detailed discussion on the differences between these approaches and using the <strong>HLS Kernel</strong> block, see <a href="https://docs.xilinx.com/r/en-US/ug1483-model-composer-sys-gen-user-guide/Interconnecting-AI-Engines-and-HLS-Kernels">Interconnecting AI Engines and HLS Kernels</a> in the Vitis Model Composer User Guide. </p>
 </blockquote>
 <ol start="5">
 <li>Focus on the <strong>HLS_passthrough</strong> block on the canvas.</li>
@@ -52,7 +56,7 @@
 </ol>
 <p><img src="./Images/HLS_passthrough1.png" alt="" /></p>
 <p>The HLS Kernel's inputs and outputs are displayed. This function has a streaming <code>uint64_t</code> input and output. The function interfaces are determined from the kernel's source code (see below).</p>
-<p>Also note that the HLS Kernel's output signal size is <code>8</code>. This means that on each invocation of the kernel function, it is expected to produce 8 <code>uint64_t</code> values. This parameter must be specified by the user.</p>
+<p>Also note that the HLS Kernel's output signal size is <code>8</code>. The kernel function itself reads and writes one <code>uint64_t</code> value per call. The output signal size tells the block to produce 8 values on each Simulink step, so the block calls the function 8 times per step. This parameter must be specified by the user.</p>
 <p>We can confirm that the interfaces and output signal size are correct by studying the HLS kernel function's source code.</p>
 <ol start="7">
 <li>Open the file <code>HLS_passthrough.cpp</code> and study the function's source code. This function implements a simple passthrough that sends the input data to the output.</li>
@@ -76,7 +80,7 @@ arg1.write(data);
 <ol start="8">
 <li>Return to the top-level <code>AIE_HLS</code> model and double-click the <strong>AIE_Subsystem</strong> to open it.</li>
 </ol>
-<p>The AIE subsystem contains a single kernel that performs a simple passthrough. You can view the AIE kernel code in the <code>passthrough.cpp</code> file.</p>
+<p>The AIE subsystem contains a single kernel that performs a simple passthrough. You can view the AIE kernel code in the <code>passthrough.cc</code> file.</p>
 <ol start="9">
 <li>Double-click on the <strong>passthrough</strong> block.</li>
 </ol>
@@ -104,6 +108,7 @@ arg1.write(data);
 <li><p>Connect the <strong>HLS to AIE</strong> block where the placeholder block used to be.</p></li>
 </ol>
 <p><img src="./Images/connection1.png" alt="" /></p>
+<p>The new block is not configured yet, and the model has not been updated, so the Timing Legend and the sample times on the new connections are not refreshed. They are updated in step 17.</p>
 <ol start="14">
 <li>Double-click the <strong>HLS to AIE</strong> block to open its parameters.</li>
 </ol>
@@ -112,8 +117,9 @@ arg1.write(data);
 <li>Configure the block as follows:</li>
 </ol>
 <ul>
-<li><strong>AIE Input Type:</strong> <code>cint16</code> The AI Engine kernel expects a <code>cint16</code> input.</li>
+<li><strong>Output Data Type:</strong> <code>cint16</code> The AI Engine kernel expects a <code>cint16</code> input.</li>
 <li><strong>Output Size:</strong> <code>16</code> The AI Engine kernel expects an input vector of length 16. Since the HLS Kernel output is of length 8, the HLS to AIE block will create 2 <code>cint16</code> output values from each <code>uint64</code> input value, without modifying or losing any data bits.</li>
+<li><strong>Allow Multiple-Rate Processing:</strong> Leave this option cleared (the default). The block is single-rate.</li>
 </ul>
 <p><img src="./Images/hls_aie_params2.png" alt="" /></p>
 <ol start="16">
@@ -123,10 +129,12 @@ arg1.write(data);
 <p>The <strong>HLS to AIE</strong> block's sample times and output data types and dimensions are updated:</p>
 <p><img src="./Images/connection2.png" alt="" /></p>
 <ul>
-<li>The output sample rate (blue color) is 62.5 MHz. This is the same sample rate as the HLS Kernel; the HLS to AIE block is single-rate.</li>
+<li>The output sample period is 16 ns (62.5 MHz). This is the same sample rate as the HLS Kernel; the HLS to AIE block is single-rate. In the updated Timing Legend shown below, this is rate <strong>D2</strong> (green).</li>
 <li>The output data type is <code>cint16</code>.</li>
 <li>The output signal is a variable-sized signal with a maximum size of <code>16</code>.</li>
 </ul>
+<p>The Timing Legend after this step:</p>
+<p><img src="./Images/legend_real_blocks.png" alt="" /></p>
 <h2 id="interface-from-aie-to-hls">Interface From AIE to HLS</h2>
 <p>The bridge from AIE to HLS functions in a similar way.</p>
 <ol start="18">
@@ -134,7 +142,6 @@ arg1.write(data);
 <li><p>Click an open area of the canvas, type <code>AIE to HLS</code>, and select the <strong>AIE to HLS</strong> block (or select the block from the Simulink Library Browser).</p></li>
 <li><p>Connect the <strong>AIE to HLS</strong> block where the placeholder block used to be.</p></li>
 </ol>
-<p><img src="./Images/connection3.png" alt="" /></p>
 <ol start="21">
 <li>Double-click the <strong>AIE to HLS</strong> block to open its parameters.</li>
 </ol>
@@ -143,8 +150,9 @@ arg1.write(data);
 <li>Configure the block as follows:</li>
 </ol>
 <ul>
-<li><strong>Output Data Type:</strong> <code>uint64</code> The HLS Kernel expects a <code>uint64</code> input. The AIE to HDL block will combine 2 <code>cint16</code> inputs into a <code>uint64</code> output.</li>
-<li><strong>Output Size:</strong> <code>8</code> Because the input to the AIE to HDL block is a variable-size <code>cint16</code> vector with maximum length of 16, the <code>uint64</code> output size must be at least 8.</li>
+<li><strong>Output Data Type:</strong> <code>uint64</code> The HLS Kernel expects a <code>uint64</code> input. The AIE to HLS block will combine 2 <code>cint16</code> inputs into a <code>uint64</code> output.</li>
+<li><strong>Output Size:</strong> <code>8</code> Because the input to the AIE to HLS block is a variable-size <code>cint16</code> vector with maximum length of 16, the <code>uint64</code> output size must be at least 8.</li>
+<li><strong>Allow Multiple-Rate Processing:</strong> Leave this option cleared (the default). The block is single-rate.</li>
 </ul>
 <p><img src="./Images/aie_hls_params2.png" alt="" /></p>
 <ol start="23">
@@ -154,7 +162,7 @@ arg1.write(data);
 <p>The <strong>AIE to HLS</strong> block's sample times and output data types and dimensions are updated:</p>
 <p><img src="./Images/connection4.png" alt="" /></p>
 <ul>
-<li>The output sample rate (blue color) is 62.5 MHz. This is the same sample rate as the AI Engine design; the AIE to HLS block is single-rate.</li>
+<li>The output sample period is 16 ns (62.5 MHz), rate <strong>D2</strong> (green) in the updated Timing Legend. This is the same sample rate as the AI Engine design; the AIE to HLS block is single-rate.</li>
 <li>The output data type is <code>uint64</code>.</li>
 <li>The output signal is a variable-sized signal with a maximum size of <code>8</code>.</li>
 </ul>
