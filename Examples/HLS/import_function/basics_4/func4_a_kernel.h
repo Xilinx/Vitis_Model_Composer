@@ -14,7 +14,8 @@
 // limitations under the License.
 ///////////////////////////////////////////////////////////////////////////
 
-// HLS Kernel wrapper for func4_a (implemented in func4_a.cpp).
+// HLS Kernel wrapper for func4_a (implemented in func4_a.cpp). The const
+// qualifier makes "in" an input port; the XMC pragmas in func4_a.h are not used.
 #pragma once
 
 #include <stdint.h>

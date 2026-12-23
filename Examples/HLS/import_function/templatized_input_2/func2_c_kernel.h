@@ -14,7 +14,9 @@
 // limitations under the License.
 ///////////////////////////////////////////////////////////////////////////
 
-// HLS Kernel wrapper for func2_c.
+// HLS Kernel wrapper for func2_c. The HLS Kernel block does not read the
+// UNSUPPORTED_TYPES pragma in func2_c.h. No check is needed here because the
+// block itself rejects bool arguments.
 #pragma once
 
 #include <stdint.h>
