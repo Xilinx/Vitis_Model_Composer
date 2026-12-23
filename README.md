@@ -16,6 +16,7 @@ a block diagram environment for multidomain simulation and model-based design.
 
 
 # What's new in 2026.2?
+* Beginning in 2026.2, the [HLS examples](./Examples/HLS/README.md) use the HLS Kernel block instead of the HLS block library, which is deprecated.
 * New AI Engine block examples cover stream GEMV, Convolution, and Correlation, plus the Cholesky, QRD, QRD Householder, and SVD solvers. Start with [GEMV Stream](./Examples/Block_Help/AIE/GEMV_Stream_Ex1), [Convolution Stream](./Examples/Block_Help/AIE/Convolution_Stream_Ex1), [Cholesky](./Examples/Block_Help/AIE/Cholesky_Ex1), and [SVD](./Examples/Block_Help/AIE/SVD_Ex1).
 * The [High Speed SSR FIR](./Examples/HDL/Digital_Filtering/SSR_FIR/README.md) example compares direct-form and transpose-form filters side by side.
 * The [Polyphase Channelizer](./Examples/AIENGINE_plus_PL/AIE_HLS/Channelizer/README.md) now uses the AI Engine DSP Library IDFT block with `SSR=4`.

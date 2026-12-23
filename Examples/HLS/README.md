@@ -1,5 +1,7 @@
 # HLS Examples<a name="hls_examples"></a>
 
+> **Note:** Beginning in 2026.2, these examples use the HLS Kernel block instead of the HLS block library, which is deprecated.
+
 <table style="width:100%">
  <tr>
  <td width="35%" align="center"><b>Topic</b>
