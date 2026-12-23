@@ -20,8 +20,7 @@ System Toolbox</a></li>
 based on the color of the object. The color based methods are useful for
 object detection and segmentation when the object and the background
 have a significant difference in color.</p>
-<p>The Color detection algorithm in this example is comprised of the
-following subsystems:</p>
+<p>The Color detection algorithm in this example is comprised of the following stages:</p>
 <ul>
 <li>RGB to HSV conversion</li>
 <li>Color thresholding</li>
@@ -47,8 +46,7 @@ The underlying Vitis Vision function signature is:</p>
    RGB2HSV(xf::Mat&lt;SRC_T, ROWS, COLS, NPC&gt; &amp;_src_mat,
    xf::Mat&lt;SRC_T, ROWS, COLS, NPC&gt; &amp; _dst_mat)</code></pre>
 <p><code>xf::Mat</code> is a template class that serves as a container
-for storing image data and its attributes. <code>rgb2hsv_kernel.h</code>
-receives flattened raster-order frame arrays, converts them to the 2-D
+for storing image data and its attributes. <code>rgb2hsv_kernel.cpp</code> receives flattened raster-order frame arrays, converts them to the 2-D
 arrays expected by <code>RGB2HSV_XMC</code> (which packs them into
 <code>xf::Mat</code>), and converts the resulting H, S, and V frames
 back to raster-order outputs.</p>
@@ -57,11 +55,7 @@ back to raster-order outputs.</p>
 the thresholding operation (<code>threshold_kernel</code> in
 <code>threshold_kernel.h</code> / <code>threshold_kernel.cpp</code>) to
 the HSV image and return either 0 or 255. H, S, and V threshold values
-are specified in the range 0–255 in the parameters table of the
-<code>Threshold</code> HLS Kernel block (<code>hue_low=20</code>,
-<code>hue_high=31</code>, <code>saturation_low=128</code>,
-<code>saturation_high=255</code>, <code>value_low=128</code>,
-<code>value_high=255</code> for yellow traffic signs).</p>
+are specified in the range 0–255 as constants in <code>threshold_kernel.cpp</code> (<code>HUE_LOW</code> = 20, <code>HUE_HIGH</code> = 31, <code>SATURATION_LOW</code> = 128, <code>SATURATION_HIGH</code> = 255, <code>VALUE_LOW</code> = 128, <code>VALUE_HIGH</code> = 255 for yellow traffic signs). To detect another color, edit these constants and rebuild the <code>Threshold</code> block.</p>
 <h2 id="morphological-operation">Morphological operation</h2>
 <p>Morphological operations apply a structuring element to an image,
 creating an output image of the same size. This reduces unnecessary
@@ -81,8 +75,7 @@ boundary pixels.</li>
 </ul>
 <p><strong>Note</strong>: Color Threshold and the Morphological
 operations (<code>erosion_kernel</code> and
-<code>dilation_kernel</code>) are also imported using the HLS Kernel
-block.</p>
+<code>dilation_kernel</code>) are also imported using the HLS Kernel block. The 3-by-3 structuring element is a constant in <code>erosion_kernel.cpp</code> and <code>dilation_kernel.cpp</code>. All six kernels are placed directly in the <code>DUT</code> subsystem and use <code>axis</code> ports, so that you can generate a Vitis Subsystem from <code>DUT</code> in the Vitis Model Composer Hub.</p>
 <h2 id="sample-input-and-output-frames">Sample input and output
 frames</h2>
 <p>The images below shows an input frame and output frame to the

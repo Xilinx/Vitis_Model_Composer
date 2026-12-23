@@ -14,29 +14,17 @@
 // limitations under the License.
 ///////////////////////////////////////////////////////////////////////////
 
-// HLS Kernel wrapper for DILATION_XMC. kernel is the 3-by-3 structuring element.
-// Frames are received and sent in raster (row by row) order as AXI4-Stream
-// data. SIZE must equal ROWS * COLS.
+// HLS Kernel wrapper for DILATION_XMC. The 3-by-3 structuring element is a constant
+// in dilation_kernel.cpp.
+// Frames are 480 by 640 pixels, received and sent in raster (row by row) order
+// as AXI4-Stream data.
+//
+// The kernel is not a template, so the Hub exports it as the top function and
+// the INTERFACE pragmas apply. A Vitis Subsystem needs AXI4-Stream ports to
+// connect one kernel to the next.
 #pragma once
 
 #include <stdint.h>
-#include "raster.h"
-#include "DILATION_wrap.h"
 
-template <int ROWS, int COLS, int SIZE>
-void dilation_kernel(const uint8_t (&src)[SIZE], uint8_t (&dst)[SIZE], const uint8_t (&kernel)[9])
-{
-#pragma HLS INTERFACE axis port=src
-#pragma HLS INTERFACE axis port=dst
-#pragma HLS INTERFACE s_axilite port=return
-#pragma HLS DATAFLOW
-    static uint8_t in[ROWS][COLS];
-    static uint8_t out[ROWS][COLS];
-#pragma HLS STREAM variable=in depth=2
-#pragma HLS STREAM variable=out depth=2
-    unsigned char element[9];
-    copy_values(kernel, element);
-    to_frame(src, in);
-    DILATION_XMC<ROWS, COLS>(in, out, element);
-    from_frame(out, dst);
-}
+void dilation_kernel(const uint8_t (&src)[307200],
+                     uint8_t (&dst)[307200]);

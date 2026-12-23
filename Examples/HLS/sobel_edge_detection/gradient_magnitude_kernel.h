@@ -15,30 +15,16 @@
 ///////////////////////////////////////////////////////////////////////////
 
 // HLS Kernel wrapper for GradientMag.
-// Frames are received and sent in raster (row by row) order as AXI4-Stream
-// data. SIZE must equal ROWS * COLS.
+// Frames are 360 by 640 pixels, received and sent in raster (row by row) order
+// as AXI4-Stream data.
+//
+// The kernel is not a template, so the Hub exports it as the top function and
+// the INTERFACE pragmas apply. A Vitis Subsystem needs AXI4-Stream ports to
+// connect one kernel to the next.
 #pragma once
 
 #include <stdint.h>
-#include "raster.h"
-#include "gradient_magnitude_wrap.h"
 
-template <int ROWS, int COLS, int SIZE>
-void gradient_magnitude_kernel(const uint16_t (&inX)[SIZE], const uint16_t (&inY)[SIZE], uint16_t (&out)[SIZE])
-{
-#pragma HLS INTERFACE axis port=inX
-#pragma HLS INTERFACE axis port=inY
-#pragma HLS INTERFACE axis port=out
-#pragma HLS INTERFACE s_axilite port=return
-#pragma HLS DATAFLOW
-    static uint16_t gradX[ROWS][COLS];
-    static uint16_t gradY[ROWS][COLS];
-    static uint16_t mag[ROWS][COLS];
-#pragma HLS STREAM variable=gradX depth=2
-#pragma HLS STREAM variable=gradY depth=2
-#pragma HLS STREAM variable=mag depth=2
-
-    to_frame(inX, inY, gradX, gradY);
-    GradientMag<ROWS, COLS, 1>(gradX, gradY, mag);
-    from_frame(mag, out);
-}
+void gradient_magnitude_kernel(const uint16_t (&inX)[230400],
+        const uint16_t (&inY)[230400],
+        uint16_t (&out)[230400]);

@@ -15,3 +15,29 @@
 ///////////////////////////////////////////////////////////////////////////
 
 #include "sobel_filter_kernel.h"
+#include "raster.h"
+#include "sobel_filter_wrap.h"
+
+static const int ROWS = 360;
+static const int COLS = 640;
+
+void sobel_filter_kernel(const uint8_t (&in)[230400],
+        uint16_t (&outX)[230400],
+        uint16_t (&outY)[230400])
+{
+#pragma HLS INTERFACE axis port=in
+#pragma HLS INTERFACE axis port=outX
+#pragma HLS INTERFACE axis port=outY
+#pragma HLS INTERFACE s_axilite port=return
+#pragma HLS DATAFLOW
+    static uint8_t src[ROWS][COLS];
+#pragma HLS STREAM variable=src depth=2
+    static uint16_t gradX[ROWS][COLS];
+    static uint16_t gradY[ROWS][COLS];
+#pragma HLS STREAM variable=gradX depth=2
+#pragma HLS STREAM variable=gradY depth=2
+
+    to_frame(in, src);
+    SobelFilter<ROWS, COLS, 1>(src, gradX, gradY);
+    from_frame(gradX, gradY, outX, outY);
+}

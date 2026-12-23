@@ -23,6 +23,7 @@ void create_transform_matrix_kernel(float angle, float center_x, float center_y,
 #pragma HLS INTERFACE s_axilite port=angle bundle=rotation_ctrl
 #pragma HLS INTERFACE s_axilite port=center_x bundle=rotation_ctrl
 #pragma HLS INTERFACE s_axilite port=center_y bundle=rotation_ctrl
+#pragma HLS INTERFACE axis port=transform_matrix
 #pragma HLS INTERFACE s_axilite port=return bundle=rotation_ctrl
     create_transform_matrix(angle, center_x, center_y, transform_matrix);
 }

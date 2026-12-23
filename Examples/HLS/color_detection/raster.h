@@ -19,8 +19,7 @@
 // copy is its own function so that the dataflow regions contain only calls.
 //
 // A kernel copies all of its inputs with one call, and all of its outputs with
-// one call, pixel by pixel. The exported IP accesses its arrays through one
-// memory port, and a separate copy process for each array deadlocks in RTL.
+// one call, pixel by pixel.
 #pragma once
 
 template <typename T, int ROWS, int COLS, int SIZE>

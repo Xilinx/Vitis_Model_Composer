@@ -14,19 +14,17 @@
 // limitations under the License.
 ///////////////////////////////////////////////////////////////////////////
 
-// Marks each gradient magnitude that is greater than THRESHOLD with a 1.
+// Marks each gradient magnitude that is greater than THRESHOLD (see the .cpp
+// file) with a 1.
+// Frames are 360 by 640 pixels, received and sent in raster (row by row) order
+// as AXI4-Stream data.
+//
+// The kernel is not a template, so the Hub exports it as the top function and
+// the INTERFACE pragmas apply. A Vitis Subsystem needs AXI4-Stream ports to
+// connect one kernel to the next.
 #pragma once
 
 #include <stdint.h>
 
-template <int SIZE, int THRESHOLD>
-void threshold_kernel(const uint16_t (&in)[SIZE], uint8_t (&out)[SIZE])
-{
-#pragma HLS INTERFACE axis port=in
-#pragma HLS INTERFACE axis port=out
-#pragma HLS INTERFACE s_axilite port=return
-    for (int i = 0; i < SIZE; i++) {
-#pragma HLS PIPELINE II=1
-        out[i] = (in[i] > THRESHOLD) ? 1 : 0;
-    }
-}
+void threshold_kernel(const uint16_t (&in)[230400],
+        uint8_t (&out)[230400]);

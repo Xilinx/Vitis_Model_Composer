@@ -37,13 +37,7 @@ center by a small angle. The general transformation matrix is:</p>
 <code>create_transform_matrix_kernel.cpp</code>, wrapping
 <code>create_transform_matrix.h</code>) with an HLS Kernel block.</p>
 <h2 id="interface-and-export">Interface and Export</h2>
-<p>Interface pragmas are specified directly in the HLS Kernel C++ source
-files (<code>s_axilite</code> bundled under <code>rotation_ctrl</code>
-for the scalar angle and center parameters in
-<code>create_transform_matrix_kernel.cpp</code>, and <code>axis</code>
-for the video frame streams in <code>warp_transform_kernel.h</code>).
-You can export each HLS Kernel block individually from the Vitis Model
-Composer Hub (for example, to IP Catalog or Vitis HLS).</p>
+<p>Interface pragmas are specified directly in the HLS Kernel C++ source files (<code>s_axilite</code> bundled under <code>rotation_ctrl</code> for the scalar angle and center parameters in <code>create_transform_matrix_kernel.cpp</code>, and <code>axis</code> for the video frames in <code>warp_transform_kernel.cpp</code> and for the transformation matrix in both kernels). From the Vitis Model Composer Hub, you can export each HLS Kernel block individually (for example, to IP Catalog or Vitis HLS), or generate a Vitis Subsystem from the <code>DUT</code> subsystem. A Vitis Subsystem requires <code>axis</code> ports wherever one kernel connects to another.</p>
 <hr />
 <p>Copyright (c) 2026 Advanced Micro Devices, Inc.</p>
 <p>Licensed under the Apache License, Version 2.0 (the "License"); you

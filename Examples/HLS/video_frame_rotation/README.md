@@ -19,7 +19,7 @@ To form this transformation matrix, we import `create_transform_matrix_kernel` (
 
 ## Interface and Export
 
-Interface pragmas are specified directly in the HLS Kernel C++ source files (`s_axilite` bundled under `rotation_ctrl` for the scalar angle and center parameters in `create_transform_matrix_kernel.cpp`, and `axis` for the video frame streams in `warp_transform_kernel.h`). You can export each HLS Kernel block individually from the Vitis Model Composer Hub (for example, to IP Catalog or Vitis HLS).
+Interface pragmas are specified directly in the HLS Kernel C++ source files (`s_axilite` bundled under `rotation_ctrl` for the scalar angle and center parameters in `create_transform_matrix_kernel.cpp`, and `axis` for the video frames in `warp_transform_kernel.cpp` and for the transformation matrix in both kernels). From the Vitis Model Composer Hub, you can export each HLS Kernel block individually (for example, to IP Catalog or Vitis HLS), or generate a Vitis Subsystem from the `DUT` subsystem. A Vitis Subsystem requires `axis` ports wherever one kernel connects to another.
 
 ------------
 

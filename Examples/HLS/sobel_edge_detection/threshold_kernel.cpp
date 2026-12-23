@@ -15,3 +15,18 @@
 ///////////////////////////////////////////////////////////////////////////
 
 #include "threshold_kernel.h"
+
+static const int SIZE = 360 * 640;
+static const int THRESHOLD = 130;
+
+void threshold_kernel(const uint16_t (&in)[230400],
+        uint8_t (&out)[230400])
+{
+#pragma HLS INTERFACE axis port=in
+#pragma HLS INTERFACE axis port=out
+#pragma HLS INTERFACE s_axilite port=return
+    for (int i = 0; i < SIZE; i++) {
+#pragma HLS PIPELINE II=1
+        out[i] = (in[i] > THRESHOLD) ? 1 : 0;
+    }
+}

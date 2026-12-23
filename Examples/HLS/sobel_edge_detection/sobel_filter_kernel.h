@@ -15,30 +15,16 @@
 ///////////////////////////////////////////////////////////////////////////
 
 // HLS Kernel wrapper for SobelFilter.
-// Frames are received and sent in raster (row by row) order as AXI4-Stream
-// data. SIZE must equal ROWS * COLS.
+// Frames are 360 by 640 pixels, received and sent in raster (row by row) order
+// as AXI4-Stream data.
+//
+// The kernel is not a template, so the Hub exports it as the top function and
+// the INTERFACE pragmas apply. A Vitis Subsystem needs AXI4-Stream ports to
+// connect one kernel to the next.
 #pragma once
 
 #include <stdint.h>
-#include "raster.h"
-#include "sobel_filter_wrap.h"
 
-template <int ROWS, int COLS, int SIZE>
-void sobel_filter_kernel(const uint8_t (&in)[SIZE], uint16_t (&outX)[SIZE], uint16_t (&outY)[SIZE])
-{
-#pragma HLS INTERFACE axis port=in
-#pragma HLS INTERFACE axis port=outX
-#pragma HLS INTERFACE axis port=outY
-#pragma HLS INTERFACE s_axilite port=return
-#pragma HLS DATAFLOW
-    static uint8_t src[ROWS][COLS];
-#pragma HLS STREAM variable=src depth=2
-    static uint16_t gradX[ROWS][COLS];
-    static uint16_t gradY[ROWS][COLS];
-#pragma HLS STREAM variable=gradX depth=2
-#pragma HLS STREAM variable=gradY depth=2
-
-    to_frame(in, src);
-    SobelFilter<ROWS, COLS, 1>(src, gradX, gradY);
-    from_frame(gradX, gradY, outX, outY);
-}
+void sobel_filter_kernel(const uint8_t (&in)[230400],
+        uint16_t (&outX)[230400],
+        uint16_t (&outY)[230400]);

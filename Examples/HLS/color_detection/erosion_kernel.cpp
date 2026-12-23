@@ -15,3 +15,27 @@
 ///////////////////////////////////////////////////////////////////////////
 
 #include "erosion_kernel.h"
+#include "raster.h"
+#include "EROSION_wrap.h"
+
+static const int ROWS = 480;
+static const int COLS = 640;
+static const unsigned char ELEMENT[9] = {1, 1, 1, 1, 1, 1, 1, 1, 1};
+
+void erosion_kernel(const uint8_t (&src)[307200],
+                    uint8_t (&dst)[307200])
+{
+#pragma HLS INTERFACE axis port=src
+#pragma HLS INTERFACE axis port=dst
+#pragma HLS INTERFACE s_axilite port=return
+#pragma HLS DATAFLOW
+    static uint8_t in[ROWS][COLS];
+    static uint8_t out[ROWS][COLS];
+#pragma HLS STREAM variable=in depth=2
+#pragma HLS STREAM variable=out depth=2
+    unsigned char element[9];
+    copy_values(ELEMENT, element);
+    to_frame(src, in);
+    EROSION_XMC<ROWS, COLS>(in, out, element);
+    from_frame(out, dst);
+}

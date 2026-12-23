@@ -14,27 +14,19 @@
 // limitations under the License.
 ///////////////////////////////////////////////////////////////////////////
 
-// Marks the pixels whose hue, saturation and value are all within range.
+// Marks the pixels whose hue, saturation and value are all within range. The
+// limits are constants in threshold_kernel.cpp.
+// Frames are 480 by 640 pixels, received and sent in raster (row by row) order
+// as AXI4-Stream data.
+//
+// The kernel is not a template, so the Hub exports it as the top function and
+// the INTERFACE pragmas apply. A Vitis Subsystem needs AXI4-Stream ports to
+// connect one kernel to the next.
 #pragma once
 
 #include <stdint.h>
 
-template <int SIZE>
-void threshold_kernel(const uint8_t (&H)[SIZE], const uint8_t (&S)[SIZE], const uint8_t (&V)[SIZE],
-                      uint8_t (&out)[SIZE], uint8_t hue_low, uint8_t hue_high,
-                      uint8_t saturation_low, uint8_t saturation_high,
-                      uint8_t value_low, uint8_t value_high)
-{
-#pragma HLS INTERFACE axis port=H
-#pragma HLS INTERFACE axis port=S
-#pragma HLS INTERFACE axis port=V
-#pragma HLS INTERFACE axis port=out
-#pragma HLS INTERFACE s_axilite port=return
-    for (int i = 0; i < SIZE; i++) {
-#pragma HLS PIPELINE II=1
-        const bool hue = hue_low <= H[i] && H[i] <= hue_high;
-        const bool saturation = saturation_low <= S[i] && S[i] <= saturation_high;
-        const bool value = value_low <= V[i] && V[i] <= value_high;
-        out[i] = (hue && saturation && value) ? 255 : 0;
-    }
-}
+void threshold_kernel(const uint8_t (&H)[307200],
+                      const uint8_t (&S)[307200],
+                      const uint8_t (&V)[307200],
+                      uint8_t (&out)[307200]);
