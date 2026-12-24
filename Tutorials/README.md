@@ -75,6 +75,28 @@ Implement Filters using FIR Compiler Block
 </tr>
 
 <tr>
+  <td align="center" colspan="2" style="bold" ><b>HLS Kernel</b> <img src="../Images/new.PNG" width="50"></td>
+</tr>
+
+<tr>
+<td>
+<a href="./HLS_Kernel/Importing_HLS_Code/README.md">Lab 1</a>
+</td>
+<td>
+Importing HLS Code with the HLS Kernel Block
+</td>
+</tr>
+
+<tr>
+<td>
+<a href="./HLS_Kernel/Migrating_from_HLS_Library/README.md">Guide</a>
+</td>
+<td>
+Migrating from the HLS Block Library
+</td>
+</tr>
+
+<tr>
   <td align="center" colspan="2" style="bold" ><b>AI Engine Library</a></b>
 </tr>
 
