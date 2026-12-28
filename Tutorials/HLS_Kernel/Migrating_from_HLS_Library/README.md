@@ -245,14 +245,6 @@ Converting to a different type can change the results and the hardware ports, so
 
 **The Import step reports that `result` is not assigned.** The C++ code did not compile. Check for missing headers and search paths.
 
-## Checklist
-
-- [ ] The migrated model gives the same output as the original, for real input data
-- [ ] C synthesis completes without errors
-- [ ] The top module has the same ports as the original
-- [ ] No HLS library blocks remain in the model
-- [ ] The original model and its results are archived, because 2027.1 cannot run them
-
 --------------
 
 Copyright (c) 2026 Advanced Micro Devices, Inc.

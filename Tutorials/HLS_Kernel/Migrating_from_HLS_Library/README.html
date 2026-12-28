@@ -306,14 +306,6 @@ package.ip.name=DUT</code></pre>
 <p><strong>Some HLS library blocks remain in the model.</strong> Blocks outside the subsystem, such as an HLS data type conversion, are not migrated. Replace them with Simulink blocks or with another kernel.</p>
 <p><strong>The interfaces do not match the Interface Spec block.</strong> Some settings are ignored if the block is inside a nested subsystem instead of directly inside the one you export. Compare with the ports that the original design generated.</p>
 <p><strong>The Import step reports that <code>result</code> is not assigned.</strong> The C++ code did not compile. Check for missing headers and search paths.</p>
-<h2 id="checklist">Checklist</h2>
-<ul class="task-list">
-<li><label><input type="checkbox" />The migrated model gives the same output as the original, for real input data</label></li>
-<li><label><input type="checkbox" />C synthesis completes without errors</label></li>
-<li><label><input type="checkbox" />The top module has the same ports as the original</label></li>
-<li><label><input type="checkbox" />No HLS library blocks remain in the model</label></li>
-<li><label><input type="checkbox" />The original model and its results are archived, because 2027.1 cannot run them</label></li>
-</ul>
 <hr />
 <p>Copyright (c) 2026 Advanced Micro Devices, Inc.</p>
 <p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at</p>
