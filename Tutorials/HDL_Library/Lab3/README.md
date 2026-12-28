@@ -48,6 +48,8 @@ Note that this design differs from the previous labs in that all of the HDL bloc
 
 8. In the Model Composer Hub dialog box, click **Analyze**.
 
+> 📝 **Note**: In the starting design, `Lab3.slx`, the latency of the `coef` block is 1, so this analysis is expected to fail on the path from `coef` to `Mult`. You fix this violation in [Troubleshooting Timing Violations](#troubleshooting-timing-violations). The exact slack and delay values can differ between releases.
+
 When you generate, the following occurs:
 
 * Vitis Model Composer generates the required files for the selected compilation target. For timing analysis Vitis Model Composer invokes Vivado in the background for the design project, and passes design timing constraints to Vivado.
@@ -91,7 +93,8 @@ After the generation completes, it opens the timing Analyzer table as shown in t
 
 > 📝 **Note**: 
 > a. For quicker timing analysis iterations, post-synthesis analysis is preferred over post-implementation analysis. 
-> b. Changing the latency of the block might increase the number of resources which can be seen using Step 2: Resource Analysis in Vitis Model Composer.
+> b. Changing the latency of the block might increase the number of resources which can be seen using Step 2: Resource Analysis in Vitis Model Composer. <br>
+> c. `Solution/Lab3_sol.slx` already has this latency change applied, so it passes timing analysis.
 
 ## Step 2: Resource Analysis in Vitis Model Composer
 
