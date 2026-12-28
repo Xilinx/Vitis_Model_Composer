@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-28T14:53:40Z",
+  "generatedAt": "2026-12-28T16:42:12Z",
   "files": [
     ".github/scripts/generate_manifest.py",
     ".github/workflows/update-manifest.yml",
