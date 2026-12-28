@@ -64,6 +64,9 @@ document.location=commandURI
 <ol start="8">
 <li>In the Model Composer Hub dialog box, click <strong>Analyze</strong>.</li>
 </ol>
+<blockquote>
+<p>📝 <strong>Note</strong>: In the starting design, <code>Lab3.slx</code>, the latency of the <code>coef</code> block is 1, so this analysis is expected to fail on the path from <code>coef</code> to <code>Mult</code>. You fix this violation in <a href="#troubleshooting-timing-violations">Troubleshooting Timing Violations</a>. The exact slack and delay values can differ between releases.</p>
+</blockquote>
 <p>When you generate, the following occurs:</p>
 <ul>
 <li>Vitis Model Composer generates the required files for the selected compilation target. For timing analysis Vitis Model Composer invokes Vivado in the background for the design project, and passes design timing constraints to Vivado.</li>
@@ -99,7 +102,8 @@ document.location=commandURI
 <blockquote>
 <p> <strong>Note</strong>: <br />
 a. For quicker timing analysis iterations, post-synthesis analysis is preferred over post-implementation analysis. <br />
-b. Changing the latency of the block might increase the number of resources which can be seen using Step 2: Resource Analysis in Vitis Model Composer.</p>
+b. Changing the latency of the block might increase the number of resources which can be seen using Step 2: Resource Analysis in Vitis Model Composer. <br />
+c. <code>Solution/Lab3_sol.slx</code> already has this latency change applied, so it passes timing analysis.</p>
 </blockquote>
 <h2 id="step-2-resource-analysis-in-vitis-model-composer">Step 2: Resource Analysis in Vitis Model Composer</h2>
 <p>In this step we use same design, <code>Lab3.slx</code>, used for Step 1 but we are going to perform Resource Analysis.</p>
