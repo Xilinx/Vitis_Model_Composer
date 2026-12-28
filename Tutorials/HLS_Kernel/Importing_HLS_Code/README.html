@@ -1,0 +1,499 @@
+
+<html>
+<head>
+<title></title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<h1 id="importing-hls-code-with-the-hls-kernel-block">Importing HLS Code with the HLS Kernel Block</h1>
+<a href="matlab:XmcExampleApi.changeDirectory('Importing_HLS_Code');" style="display:inline-block; padding:10px 20px; background-color:#007acc; color:white; text-decoration:none; border-radius:5px; font-weight:900">Open Lab Directory</a>
+<p>The <strong>HLS Kernel</strong> block brings a C++ function written for Vitis HLS into a Simulink model. You can simulate the function with the rest of your design, then generate hardware from it.</p>
+<p>This tutorial has three sections:</p>
+<ol type="1">
+<li><a href="#section-1-import-a-function">Import a function</a> and connect it to Simulink signals.</li>
+<li><a href="#section-2-use-templates">Use templates</a> to change the vector size and word length without editing the C++ code.</li>
+<li><a href="#section-3-set-interfaces-and-generate-hardware">Set interfaces and generate hardware</a> by exporting two connected kernels as a Vitis Subsystem.</li>
+</ol>
+<p>Each section has its own folder with a starting model and C++ files. The finished versions are in its <code>Solution</code> folder.</p>
+<blockquote>
+<p><strong>Note:</strong> The HLS Kernel block replaces the HLS block library, which is deprecated. If you have designs that use that library, see <a href="matlab:XmcExampleApi.getExample('Migrating_from_HLS_Library')">Migrating from the HLS Block Library</a>.</p>
+</blockquote>
+<h2 id="section-1-import-a-function">Section 1: Import a Function</h2>
+<p>In this section you import a function that adds two arrays. The first attempt fails, because the block needs array arguments to be written in a certain way.</p>
+<h3 id="import-the-function">Import the function</h3>
+<ol type="1">
+<li><p>In MATLAB, change to the <code>Section1</code> folder and open <code>test_array.slx</code>.</p>
+<p><img src="./Images/section1_start.png" /></p></li>
+<li><p>Open <code>basic_array.h</code>. The function takes ordinary C++ arrays:</p>
+<pre class="cpp"><code>void basic_array(
+   uint8_t out1[4],
+   const uint8_t in1[4],
+   const uint8_t in2[4]);</code></pre></li>
+<li><p>Add an <strong>HLS Kernel</strong> block to the model. It is in the Library Browser under <strong>AMD Toolbox &gt; HLS &gt; User-Defined Functions</strong>.</p></li>
+<li><p>Double-click the block and enter these values:</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kernel header file</strong></td>
+<td><code>basic_array.h</code></td>
+</tr>
+<tr>
+<td><strong>Kernel function</strong></td>
+<td><code>basic_array</code></td>
+</tr>
+<tr>
+<td><strong>Kernel source file</strong></td>
+<td><code>basic_array.cpp</code></td>
+</tr>
+</tbody>
+</table>
+<p><img src="./Images/import_dialog.png" /></p></li>
+<li><p>Click <strong>Import</strong>. The block takes the name of the function, and its dialog opens on the <strong>Configuration</strong> tab.</p></li>
+<li><p>In the row for <code>out1</code>, set <strong>Direction</strong> to <strong>Output</strong>. Then click <strong>Build</strong>. The build fails:</p>
+<p><img src="./Images/array_error.png" /></p></li>
+</ol>
+<p>In C++, an argument written as <code>uint8_t out1[4]</code> is really a pointer. The size is lost, so the block cannot tell how many elements the port has.</p>
+<h3 id="fix-the-arguments">Fix the arguments</h3>
+<ol start="7" type="1">
+<li><p>Click <strong>OK</strong> to close the error message.</p></li>
+<li><p>In both <code>basic_array.h</code> and <code>basic_array.cpp</code>, change each argument to a <em>reference to an array</em>, which keeps its size:</p>
+<pre class="cpp"><code>void basic_array(
+   uint8_t (&amp;out1)[4],
+   const uint8_t (&amp;in1)[4],
+   const uint8_t (&amp;in2)[4])</code></pre>
+<p>The body of the function stays the same. Remember the semicolon at the end of the declaration in the header file.</p></li>
+<li><p>In the block dialog, select the <strong>General</strong> tab and click <strong>Update</strong> to read the files again.</p></li>
+<li><p>On the <strong>Configuration</strong> tab, <code>in1</code> and <code>in2</code> are now recognized as inputs because they are <code>const</code>. Set the <strong>Direction</strong> of <code>out1</code> to <strong>Output</strong>.</p>
+<p><img src="./Images/configuration_tab.png" /></p></li>
+<li><p>Click <strong>Build</strong>, then click <strong>OK</strong>. The block now has two inputs and one output.</p>
+<blockquote>
+<p><strong>Note:</strong> Simulink does not run while a block dialog has changes that are not applied. If you see a message about unapplied changes, click <strong>OK</strong> in the dialog.</p>
+</blockquote></li>
+<li><p>Connect the block to the two Constant blocks and the Display block, then run the model. The display shows the sum of the two arrays: 11, 22, 33 and 44.</p>
+<p><img src="./Images/section1_solution.png" /></p></li>
+</ol>
+<h2 id="section-2-use-templates">Section 2: Use Templates</h2>
+<p>A template lets one C++ function work with many sizes and data types. In this section you import two templated kernels and then resize the design.</p>
+<h3 id="import-the-kernels">Import the kernels</h3>
+<ol type="1">
+<li><p>Change to the <code>Section2</code> folder and open <code>design.slx</code>.</p>
+<p><img src="./Images/section2_start.png" /></p>
+<p>The number of input values is set by the variable <code>SSR</code>, which is 8. The <strong>ToFixed</strong> kernel is already in place. It converts the <code>double</code> values to the <code>ap_fixed</code> type that the other kernels use.</p></li>
+<li><p>Open <code>template_design.h</code> and find <code>Demux</code>, which splits a vector into two halves:</p>
+<pre class="cpp"><code>template &lt;int N, int HALF, int W, int I&gt;
+void Demux(const ap_fixed&lt;W, I&gt; (&amp;vector_in)[N],
+           ap_fixed&lt;W, I&gt; (&amp;vector_out0)[HALF],
+           ap_fixed&lt;W, I&gt; (&amp;vector_out1)[HALF])</code></pre>
+<table>
+<thead>
+<tr>
+<th>Template parameter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>N</code></td>
+<td>Number of elements in the full vector</td>
+</tr>
+<tr>
+<td><code>HALF</code></td>
+<td>Number of elements in each half</td>
+</tr>
+<tr>
+<td><code>W</code></td>
+<td>Word length in bits</td>
+</tr>
+<tr>
+<td><code>I</code></td>
+<td>Number of integer bits, including the sign</td>
+</tr>
+</tbody>
+</table>
+<p><code>HALF</code> is a separate parameter because the block does not accept an expression such as <code>[N / 2]</code> as an array size.</p></li>
+<li><p>Add an <strong>HLS Kernel</strong> block, and set these values in its dialog:</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kernel header file</strong></td>
+<td><code>template_design.h</code></td>
+</tr>
+<tr>
+<td><strong>Kernel function</strong></td>
+<td><code>Demux</code></td>
+</tr>
+<tr>
+<td><strong>Kernel source file</strong></td>
+<td><code>template_design.cpp</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><p>Click <strong>Import</strong>. For a templated function, the <strong>Configuration</strong> tab also has a table of <strong>Function Template Parameters</strong>.</p></li>
+<li><p>Set the <strong>Direction</strong> of <code>vector_out0</code> and <code>vector_out1</code> to <strong>Output</strong>, and enter the template values <code>N</code> = 8, <code>HALF</code> = 4, <code>W</code> = 16 and <code>I</code> = 8.</p>
+<p><img src="./Images/template_parameters.png" /></p></li>
+<li><p>Click <strong>Build</strong>, then click <strong>OK</strong>. The ports appear when the dialog closes.</p></li>
+<li><p>Add a second <strong>HLS Kernel</strong> block for the function <code>Mux</code>, which joins the two halves again. Use the same files and the same template values. Set the <strong>Direction</strong> of <code>vector_out</code> to <strong>Output</strong>.</p></li>
+<li><p>Connect the blocks in this order: <strong>ToFixed</strong>, <strong>Demux</strong>, <strong>Mux</strong>, <strong>Output values</strong>. Then run the model. The output values match the input values.</p>
+<p><img src="./Images/section2_solution.png" /></p>
+<blockquote>
+<p><strong>Note:</strong> Connect the kernels before you update or run the model. An input that is not connected is treated as <code>double</code>, which causes a data type error.</p>
+</blockquote></li>
+</ol>
+<h3 id="change-the-size-and-word-length">Change the size and word length</h3>
+<p>Now change the design to 16 elements of 32 bits each.</p>
+<ol start="9" type="1">
+<li><p>On the <strong>Modeling</strong> tab, select <strong>Model Settings &gt; Model Properties</strong>. On the <strong>Callbacks</strong> tab, select <strong>InitFcn</strong>, change <code>SSR = 8;</code> to <code>SSR = 16;</code>, and click <strong>OK</strong>.</p></li>
+<li><p>Run the model. It stops with an error, because the kernels were built for 8 elements:</p>
+<pre><code>ERROR-XMC-9018: Port &#39;in&#39; requires vector dimensions of size 8</code></pre></li>
+<li><p>Open each kernel, select the <strong>Configuration</strong> tab, enter the new values, click <strong>Build</strong> and then click <strong>OK</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Kernel</th>
+<th><code>N</code></th>
+<th><code>HALF</code></th>
+<th><code>W</code></th>
+<th><code>I</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>ToFixed</strong></td>
+<td>16</td>
+<td>not used</td>
+<td>32</td>
+<td>16</td>
+</tr>
+<tr>
+<td><strong>Demux</strong></td>
+<td>16</td>
+<td>8</td>
+<td>32</td>
+<td>16</td>
+</tr>
+<tr>
+<td><strong>Mux</strong></td>
+<td>16</td>
+<td>8</td>
+<td>32</td>
+<td>16</td>
+</tr>
+</tbody>
+</table></li>
+<li><p>Run the model again. Make the Display blocks taller to see all 16 values. The outputs match the inputs, and the C++ code did not change.</p></li>
+</ol>
+<h2 id="section-3-set-interfaces-and-generate-hardware">Section 3: Set Interfaces and Generate Hardware</h2>
+<p>So far the kernels have only been simulated. In hardware, each argument also needs an <em>interface</em>, such as AXI4-Stream. You choose it with a pragma in the C++ code.</p>
+<h3 id="look-at-the-interfaces">Look at the interfaces</h3>
+<ol type="1">
+<li><p>Change to the <code>Section3</code> folder and open <code>demux8.cpp</code>:</p>
+<pre class="cpp"><code>void demux8(const ap_fixed&lt;16, 8&gt; (&amp;vector_in)[8],
+            ap_fixed&lt;16, 8&gt; (&amp;vector_out0)[4],
+            ap_fixed&lt;16, 8&gt; (&amp;vector_out1)[4])
+{
+#pragma HLS INTERFACE axis port=vector_in
+#pragma HLS INTERFACE axis port=vector_out0
+#pragma HLS INTERFACE axis port=vector_out1
+#pragma HLS INTERFACE ap_ctrl_none port=return
+    Demux&lt;8, 4, 16, 8&gt;(vector_in, vector_out0, vector_out1);
+}</code></pre>
+<ul>
+<li><code>axis</code> makes each argument an AXI4-Stream port. Two kernels can be linked in a Vitis Subsystem only if both ends of the connection are AXI4-Stream.</li>
+<li><code>ap_ctrl_none</code> lets the kernel run whenever data arrives, with no start signal.</li>
+</ul></li>
+</ol>
+<p><code>demux8</code> is an ordinary function that calls the <code>Demux</code> template from Section 2. This is important: Vitis Model Composer generates a wrapper around a <em>templated</em> kernel, and the interface pragmas inside the kernel then have no effect. Put the pragmas in a function that is not a template, as shown here.</p>
+<h3 id="build-the-design">Build the design</h3>
+<ol start="2" type="1">
+<li><p>Open <code>design_dut.slx</code>. It contains a <strong>Vitis Model Composer Hub</strong> block and an empty subsystem named <strong>DUT</strong>.</p>
+<p><img src="./Images/section3_start.png" /></p>
+<p>Everything in <strong>DUT</strong> becomes hardware. The other blocks, including <strong>ToFixed</strong>, only provide test data.</p></li>
+<li><p>Open <strong>DUT</strong> and add two <strong>HLS Kernel</strong> blocks. Import and build them as you did in Section 1:</p>
+<table>
+<thead>
+<tr>
+<th>Kernel function</th>
+<th>Header file</th>
+<th>Source file</th>
+<th>Outputs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>demux8</code></td>
+<td><code>demux8.h</code></td>
+<td><code>demux8.cpp</code></td>
+<td><code>vector_out0</code>, <code>vector_out1</code></td>
+</tr>
+<tr>
+<td><code>mux8</code></td>
+<td><code>mux8.h</code></td>
+<td><code>mux8.cpp</code></td>
+<td><code>vector_out</code></td>
+</tr>
+</tbody>
+</table></li>
+<li><p>Connect the kernels to each other and to the subsystem ports:</p>
+<p><img src="./Images/section3_dut.png" /></p></li>
+<li><p>Return to the top level and run the model. The output values match the input values.</p>
+<p><img src="./Images/section3_solution.png" /></p></li>
+</ol>
+<blockquote>
+<p><strong>Note:</strong> Use a subsystem when you want to generate hardware from two or more connected kernels. A single HLS Kernel block does not need one, because you can select the block itself in the Hub.</p>
+</blockquote>
+<h3 id="export-a-vitis-subsystem">Export a Vitis Subsystem</h3>
+<ol start="6" type="1">
+<li><p>Save the model, then double-click the <strong>Vitis Model Composer Hub</strong> block.</p></li>
+<li><p>On the <strong>Hardware Selection</strong> page, check that a Versal device is selected. This model uses <code>xcvc1902-vsva2197-2MP-e-S</code>. To choose another device, click the <strong>...</strong> button.</p>
+<p><img src="./Images/hub_hardware.png" /></p></li>
+<li><p>Select the <strong>Code Generation</strong> page, and then select <strong>DUT</strong> in the tree on the left.</p></li>
+<li><p>On the <strong>Export</strong> tab, set <strong>Export Type</strong> to <strong>Vitis Subsystem</strong>.</p>
+<p><img src="./Images/hub_export.png" /></p></li>
+<li><p>Click <strong>Export</strong>. Vitis HLS synthesizes both kernels and links them, which takes several minutes. If the <code>code</code> folder already exists, the Hub asks before it overwrites it.</p></li>
+<li><p>Look in <code>code/vss/DUT</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DUT.vss</code></td>
+<td>The Vitis Subsystem</td>
+</tr>
+<tr>
+<td><code>demux8.xo</code>, <code>mux8.xo</code></td>
+<td>The two compiled kernels</td>
+</tr>
+</tbody>
+</table></li>
+<li><p>Open <code>code/vss/DUT_params.cfg</code>. The two lines you drew between the kernels in Simulink are now AXI4-Stream connections:</p>
+<pre><code>stream_connect=demux8.vector_out0:mux8.vector_in0
+stream_connect=demux8.vector_out1:mux8.vector_in1</code></pre></li>
+</ol>
+<p>You can now add <code>DUT.vss</code> to a larger Vitis system. For an example of a complete flow, see <a href="matlab:XmcExampleApi.getExample('Export_to_Vitis')">Export Design from Vitis Model Composer to Vitis</a>.</p>
+<h2 id="summary">Summary</h2>
+<ul>
+<li>Write array arguments as references, such as <code>uint8_t (&amp;x)[4]</code>.</li>
+<li>After you change the C++ code, click <strong>Update</strong> and then <strong>Build</strong>. After you change template values, click <strong>Build</strong>.</li>
+<li>Set hardware interfaces with pragmas, in a function that is not a template.</li>
+<li>Put two or more connected kernels in a subsystem to export them together.</li>
+</ul>
+<h2 id="next-steps">Next Steps</h2>
+<ul>
+<li><a href="https://github.com/Xilinx/VMC_Help/blob/2026.2/HLS/HLS_Kernel_Function/README.md">HLS Kernel block help</a>, including all supported argument types</li>
+<li><a href="matlab:XmcExampleApi.getExample('AIE_HLS_tutorial')">Connecting AI Engine and HLS Subsystems</a></li>
+<li><a href="matlab:XmcExampleApi.getExample('HLS')">HLS examples</a></li>
+</ul>
+<hr />
+<p>Copyright (c) 2026 Advanced Micro Devices, Inc.</p>
+<p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at</p>
+<pre><code>http://www.apache.org/licenses/LICENSE-2.0</code></pre>
+<p>Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.</p>
+<style type='text/css'>body {
+font: 400 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+color: #111;
+background-color: #fdfdfd;
+-webkit-text-size-adjust: 100%;
+-webkit-font-feature-settings: "kern" 1;
+-moz-font-feature-settings: "kern" 1;
+-o-font-feature-settings: "kern" 1;
+font-feature-settings: "kern" 1;
+font-kerning: normal;
+padding: 30px;
+}
+
+@media only screen and (max-width: 600px) {
+body {
+padding: 5px;
+}
+
+body > #content {
+padding: 0px 20px 20px 20px !important;
+}
+}
+
+body > #content {
+margin: 0px;
+max-width: 900px;
+border: 1px solid #e1e4e8;
+padding: 10px 40px;
+padding-bottom: 20px;
+border-radius: 2px;
+margin-left: auto;
+margin-right: auto;
+}
+
+hr {
+color: #bbb;
+background-color: #bbb;
+height: 1px;
+flex: 0 1 auto;
+margin: 1em 0;
+padding: 0;
+border: none;
+}
+
+/**
+* Links
+*/
+a {
+color: #0366d6;
+text-decoration: none; }
+a:visited {
+color: #0366d6; }
+a:hover {
+color: #0366d6;
+text-decoration: underline; }
+
+pre {
+background-color: #f6f8fa;
+border-radius: 3px;
+font-size: 85%;
+line-height: 1.45;
+overflow: auto;
+padding: 16px;
+}
+
+/**
+* Code blocks
+*/
+
+code {
+background-color: rgba(27,31,35,.05);
+border-radius: 3px;
+font-size: 85%;
+margin: 0;
+word-wrap: break-word;
+padding: .2em .4em;
+font-family: SFMono-Regular,Consolas,Liberation Mono,Menlo,Courier,monospace;
+}
+
+pre > code {
+background-color: transparent;
+border: 0;
+display: inline;
+line-height: inherit;
+margin: 0;
+overflow: visible;
+padding: 0;
+word-wrap: normal;
+font-size: 100%;
+}
+
+
+/**
+* Blockquotes
+*/
+blockquote {
+margin-left: 30px;
+margin-top: 0px;
+margin-bottom: 16px;
+border-left-width: 3px;
+padding: 0 1em;
+color: #828282;
+border-left: 3px solid #e8e8e8;
+padding-left: 15px;
+font-size: 18px;
+letter-spacing: -1px;
+font-style: italic;
+}
+blockquote * {
+font-style: normal !important;
+letter-spacing: 0;
+color: #6a737d !important;
+}
+
+/**
+* Tables
+*/
+table {
+border-spacing: 2px;
+display: block;
+font-size: 14px;
+overflow: auto;
+width: 100%;
+margin-bottom: 16px;
+border-spacing: 0;
+border-collapse: collapse;
+}
+
+td {
+padding: 6px 13px;
+border: 1px solid #dfe2e5;
+}
+
+th {
+font-weight: 600;
+padding: 6px 13px;
+border: 1px solid #dfe2e5;
+}
+
+tr {
+background-color: #fff;
+border-top: 1px solid #c6cbd1;
+}
+
+table tr:nth-child(2n) {
+background-color: #f6f8fa;
+}
+
+/**
+* Others
+*/
+
+img {
+max-width: 100%;
+}
+
+p {
+line-height: 24px;
+font-weight: 400;
+font-size: 16px;
+color: #24292e; }
+
+ul {
+margin-top: 0; }
+
+li {
+color: #24292e;
+font-size: 16px;
+font-weight: 400;
+line-height: 1.5; }
+
+li + li {
+margin-top: 0.25em; }
+
+* {
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+color: #24292e; }
+
+a:visited {
+color: #0366d6; }
+
+h2, h3 {
+border-bottom: 1px solid #eaecef;
+color: #111;
+/* Darker */ }
+
+h1 {
+color: black;
+border-bottom: 1px solid #eaecef;
+}
+</style>
+</body>
+</html>

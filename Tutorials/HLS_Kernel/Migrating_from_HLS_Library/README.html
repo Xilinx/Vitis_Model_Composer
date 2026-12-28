@@ -1,0 +1,514 @@
+
+<html>
+<head>
+<title></title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<h1 id="migrating-from-the-hls-block-library">Migrating from the HLS Block Library</h1>
+<a href="matlab:XmcExampleApi.changeDirectory('Migrating_from_HLS_Library');" style="display:inline-block; padding:10px 20px; background-color:#007acc; color:white; text-decoration:none; border-radius:5px; font-weight:900">Open Lab Directory</a>
+<p>This guide shows how to replace a subsystem of HLS library blocks with one <strong>HLS Kernel</strong> block, while keeping the same simulation results and the same hardware interfaces.</p>
+<h2 id="do-you-need-to-migrate">Do You Need to Migrate?</h2>
+<p>You need to migrate if your model has blocks from the HLS block library, for example a subsystem that contains HLS math, matrix or <strong>Interface Spec</strong> blocks, or functions imported with <code>xmcImportFunction</code>. The HLS Kernel block itself is not affected.</p>
+<p>The Vitis Model Composer User Guide (UG1483) says:</p>
+<blockquote>
+<p>The HLS block library is deprecated. Do not create new designs using these blocks. Existing designs containing these blocks will continue to simulate and generate code for a limited time. For forward compatibility, use only the HLS Kernel block to include HLS functionality in Vitis Model Composer designs.</p>
+</blockquote>
+<p><strong>Migrate in 2026.2 or earlier.</strong> The method in this guide uses the HLS library blocks to generate C++ code, and to check the result against the original. The blocks are removed in 2027.1, so neither is possible in that release.</p>
+<h2 id="choose-an-approach">Choose an Approach</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Wrap the generated code</th>
+<th>Rewrite the kernel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>How it works</strong></td>
+<td>Export the subsystem as C++ and put a small kernel around it</td>
+<td>Write new C++ code for the same algorithm</td>
+</tr>
+<tr>
+<td><strong>Best for</strong></td>
+<td>Designs that work and must not change</td>
+<td>Small designs, or designs you plan to develop further</td>
+</tr>
+<tr>
+<td><strong>Hardware interfaces</strong></td>
+<td>Same as the original</td>
+<td>You write the pragmas; use the <a href="#interface-spec-settings-and-pragmas">table below</a></td>
+</tr>
+<tr>
+<td><strong>Readability</strong></td>
+<td>Generated code, hard to edit</td>
+<td>Your own code</td>
+</tr>
+</tbody>
+</table>
+<p>This guide covers the first approach. For the second, start with <a href="matlab:XmcExampleApi.getExample('Importing_HLS_Code')">Importing HLS Code with the HLS Kernel Block</a>. The <a href="matlab:XmcExampleApi.getExample('HLS')">HLS examples</a> in this release are rewritten kernels, so you can compare them with their 2026.1 versions.</p>
+<h2 id="worked-example-sobel-edge-detection">Worked Example: Sobel Edge Detection</h2>
+<p>This example migrates the <a href="https://github.com/Xilinx/Vitis_Model_Composer/tree/2026.1/Examples/HLS/sobel_edge_detection">2026.1 version of the Sobel design</a>. Work in a copy of that folder. The design needs the Computer Vision Toolbox and the DSP System Toolbox.</p>
+<p><img src="./Images/sobel_original.png" /></p>
+<p>The <strong>DUT</strong> subsystem has two imported functions, some HLS library blocks and an <strong>Interface Spec</strong> block. Its input and output are 360x640 images of type <code>uint8</code>.</p>
+<p><img src="./Images/sobel_dut.png" /></p>
+<h3 id="step-1-export-the-c-code">Step 1: Export the C++ code</h3>
+<ol type="1">
+<li><p>Open <code>xmc_sobel_edge_detection.slx</code> and double-click the <strong>Model Composer Hub</strong> block.</p></li>
+<li><p>On the <strong>Code Generation</strong> page, select <strong>DUT</strong>.</p></li>
+<li><p>On the <strong>Export</strong> tab, set <strong>Export Type</strong> to <strong>HLS C++ code</strong>, and click <strong>Export</strong>.</p>
+<p><img src="./Images/hub_export_cpp.png" /></p></li>
+<li><p>Copy the folder <code>code/ip/DUT/src</code> next to the model, and name the copy <code>DUT_src</code>.</p></li>
+</ol>
+<p>Open <code>DUT_src/DUT.cpp</code> and go to the end of the file. There are two functions to know about:</p>
+<pre class="cpp"><code>// The algorithm. Each argument is an array.
+void DUT_core(uint8_t In1[360][640], uint8_t Out1[360][640])
+
+// The hardware top function. Each argument is a hardware port.
+void DUT(hls::stream&lt; uint8_t &gt;&amp; In1, hls::stream&lt; uint8_t &gt;&amp; Out1)
+{
+    #pragma HLS INTERFACE axis port=In1
+    #pragma HLS INTERFACE axis port=Out1
+    #pragma HLS INTERFACE s_axilite port=return</code></pre>
+<p>The pragmas come from the <strong>Interface Spec</strong> block. The kernel must keep them.</p>
+<h3 id="step-2-write-the-kernel">Step 2: Write the kernel</h3>
+<p>The kernel has two versions of the same function. Vitis HLS defines the macro <code>__SYNTHESIS__</code>, and the HLS Kernel block does not, so each tool sees the version it needs:</p>
+<ul>
+<li><strong>In Vitis HLS</strong>, the function is the generated <code>DUT</code>, with its original ports.</li>
+<li><strong>In Simulink</strong>, the function has one array for each signal, and calls <code>DUT_core</code>.</li>
+</ul>
+<p>Both versions run the same generated algorithm.</p>
+<p>Create <code>DUT_kernel.h</code>:</p>
+<pre class="cpp"><code>#pragma once
+#include &lt;cstdint&gt;
+
+#ifdef __SYNTHESIS__
+// Vitis HLS: the generated function, with its original interfaces.
+#include &quot;DUT_src/DUT.h&quot;
+#else
+// Simulink: one array for each signal. 230400 = 360 rows x 640 columns.
+void DUT(const uint8_t (&amp;In1)[230400], uint8_t (&amp;Out1)[230400]);
+#endif</code></pre>
+<p>Create <code>DUT_kernel.cpp</code>:</p>
+<pre class="cpp"><code>#include &quot;DUT_kernel.h&quot;
+#include &quot;sobel_filter_wrap.h&quot;        // The generated code uses these functions
+#include &quot;gradient_magnitude_wrap.h&quot;  // but does not include their headers.
+
+#ifdef __SYNTHESIS__
+#include &quot;DUT_src/DUT.cpp&quot;
+#else
+// Rename the generated top function so that the Simulink version can use its name.
+#define DUT DUT_hw
+#include &quot;DUT_src/DUT.cpp&quot;
+#undef DUT
+
+void DUT(const uint8_t (&amp;In1)[230400], uint8_t (&amp;Out1)[230400])
+{
+    static uint8_t in[360][640], out[360][640];
+
+    // Simulink stores a matrix column by column; C++ stores it row by row.
+    for (int c = 0; c &lt; 640; c++)
+        for (int r = 0; r &lt; 360; r++)
+            in[r][c] = In1[c * 360 + r];
+
+    DUT_core(in, out);
+
+    for (int c = 0; c &lt; 640; c++)
+        for (int r = 0; r &lt; 360; r++)
+            Out1[c * 360 + r] = out[r][c];
+}
+#endif</code></pre>
+<h3 id="step-3-replace-the-subsystem">Step 3: Replace the subsystem</h3>
+<ol type="1">
+<li><p>Save the model as <code>xmc_sobel_edge_detection_kernel.slx</code>, so that the original stays available for comparison.</p></li>
+<li><p>Delete the <strong>DUT</strong> subsystem and add an <strong>HLS Kernel</strong> block in its place. A single kernel does not need to be inside a subsystem.</p></li>
+<li><p>Enter these values in the block dialog and click <strong>Import</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Kernel header file</strong></td>
+<td><code>DUT_kernel.h</code></td>
+</tr>
+<tr>
+<td><strong>Kernel function</strong></td>
+<td><code>DUT</code></td>
+</tr>
+<tr>
+<td><strong>Kernel source file</strong></td>
+<td><code>DUT_kernel.cpp</code></td>
+</tr>
+<tr>
+<td><strong>Kernel search paths</strong></td>
+<td><code>{'./include', '$XILINX_MODEL_COMPOSER/include/tb'}</code></td>
+</tr>
+</tbody>
+</table>
+<p>The first search path is for the imported Sobel functions. The second is for the headers that the generated code uses.</p></li>
+<li><p>On the <strong>Configuration</strong> tab, set the <strong>Direction</strong> of <code>Out1</code> to <strong>Output</strong>. Click <strong>Build</strong>, then click <strong>OK</strong>.</p></li>
+<li><p>The kernel output is a variable-size vector. Add two blocks after it to turn it back into an image:</p>
+<ul>
+<li><strong>To Fixed Size</strong>, from <strong>AMD Toolbox &gt; Utilities &gt; Tools</strong>. Clear <strong>Show delta between input and output sizes</strong>, which removes an output port that you do not need.</li>
+<li><strong>Reshape</strong>, from <strong>Simulink &gt; Math Operations</strong>. Set <strong>Output dimensionality</strong> to <strong>Customize</strong> and <strong>Output dimensions</strong> to <code>[360 640]</code>.</li>
+</ul>
+<p><img src="./Images/sobel_kernel.png" /></p></li>
+</ol>
+<h3 id="step-4-compare-the-simulations">Step 4: Compare the simulations</h3>
+<p>Log the output of the original <strong>DUT</strong> as <code>ref</code> and the output of the <strong>Reshape</strong> block as <code>new</code>, run both models with the same stop time, and compare the results with <code>isequal</code>. For this design, all 61 frames in two seconds of video are identical.</p>
+<p>Use real input data that produces results other than zero, and simulate more than one frame if the algorithm keeps state from one frame to the next.</p>
+<h3 id="step-5-package-the-ip">Step 5: Package the IP</h3>
+<p>Create <code>DUT_ip.cfg</code>. Copy the device and clock period from your original design, and replace <code>&lt;Model Composer&gt;</code> with the full path of your installation. Environment variables are not expanded in this file.</p>
+<pre><code>part=xcvc1902-vsva2197-1LP-e-S
+
+[hls]
+flow_target=vivado
+clock=5ns
+syn.top=DUT
+syn.file=DUT_kernel.cpp
+syn.cflags=-I. -I./include -I&lt;Model Composer&gt;/include/tb
+package.output.format=ip_catalog
+package.ip.name=DUT</code></pre>
+<p>Then run Vitis HLS in a terminal where the Vitis settings are loaded:</p>
+<pre class="bash"><code>v++ --compile --mode hls --config DUT_ip.cfg --work_dir DUT_ip</code></pre>
+<p>The packaged IP is <code>DUT_ip/DUT.zip</code>.</p>
+<blockquote>
+<p><strong>Important:</strong> Do not use the Hub's <strong>IP Catalog</strong> export for this kernel. It generates a wrapper that calls the Simulink version of the function, which does not exist during synthesis, so the export fails with <code>HLS 207-4106: no matching function</code>. The Hub's <strong>Vitis HLS</strong> export does not have this problem.</p>
+</blockquote>
+<h3 id="step-6-compare-the-hardware-interfaces">Step 6: Compare the hardware interfaces</h3>
+<p>Synthesize the original generated code so that you can compare the ports.</p>
+<ol type="1">
+<li><p>Create <code>original.cpp</code>. It adds the headers that the generated code does not include:</p>
+<pre class="cpp"><code>#include &quot;sobel_filter_wrap.h&quot;
+#include &quot;gradient_magnitude_wrap.h&quot;
+#include &quot;DUT_src/DUT.cpp&quot;</code></pre></li>
+<li><p>Copy <code>DUT_ip.cfg</code> to <code>original.cfg</code>, and change the <code>syn.file</code> line to <code>syn.file=original.cpp</code>.</p></li>
+<li><p>Run Vitis HLS again, with a different work folder:</p>
+<pre class="bash"><code>v++ --compile --mode hls --config original.cfg --work_dir original</code></pre></li>
+<li><p>Compare the <code>input</code> and <code>output</code> lines in <code>original/hls/syn/verilog/DUT.v</code> and <code>DUT_ip/hls/syn/verilog/DUT.v</code>.</p></li>
+</ol>
+<p>For this design, all 26 ports are identical: the AXI4-Stream input and output, the AXI4-Lite control port, and the clock, reset and interrupt.</p>
+<h2 id="interface-spec-settings-and-pragmas">Interface Spec Settings and Pragmas</h2>
+<p>If you wrap generated code, the pragmas are already there. Use this table to check them, or to write a kernel by hand.</p>
+<table>
+<thead>
+<tr>
+<th>Interface Spec mode</th>
+<th>Pragma</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AXI4-Stream</td>
+<td><code>axis port=x</code></td>
+<td>Arrays, as <code>hls::stream&lt;T&gt;&amp;</code></td>
+</tr>
+<tr>
+<td>AXI4-Stream with a video format</td>
+<td><code>axis port=x</code></td>
+<td>Images, as <code>hls::stream&lt;ap_axiu&lt;...&gt;&gt;&amp;</code></td>
+</tr>
+<tr>
+<td>AXI4-Lite Slave</td>
+<td><code>s_axilite port=x</code></td>
+<td>Scalars and arrays</td>
+</tr>
+<tr>
+<td>FIFO</td>
+<td><code>ap_fifo port=x</code></td>
+<td>Arrays, as <code>hls::stream&lt;T&gt;&amp;</code></td>
+</tr>
+<tr>
+<td>Block RAM</td>
+<td><code>bram port=x</code></td>
+<td>Arrays</td>
+</tr>
+<tr>
+<td>Constant</td>
+<td><code>ap_stable port=x</code></td>
+<td>Scalar inputs</td>
+</tr>
+<tr>
+<td>Valid Port</td>
+<td><code>ap_vld port=x</code></td>
+<td>Scalars</td>
+</tr>
+<tr>
+<td>No protocol</td>
+<td><code>ap_none port=x</code></td>
+<td>Scalars</td>
+</tr>
+<tr>
+<td>Default</td>
+<td><code>s_axilite</code> for scalars, <code>axis</code> for arrays</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Interface Spec mode for the function</th>
+<th>Pragma</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AXI4-Lite Slave</td>
+<td><code>s_axilite port=return</code></td>
+</tr>
+<tr>
+<td>Handshake</td>
+<td><code>ap_ctrl_hs port=return</code></td>
+</tr>
+<tr>
+<td>No block-level I/O protocol</td>
+<td><code>ap_ctrl_none port=return</code></td>
+</tr>
+</tbody>
+</table>
+<p>In 2026.2, bundle names for AXI4-Lite ports are not kept, in the original design or in the migrated one. All of these ports are in the interface <code>s_axi_control</code>.</p>
+<h3 id="video-ports">Video ports</h3>
+<p>A video port combines several Simulink signals, such as Y, U and V, into one AXI4-Stream port. The HLS Kernel block cannot simulate these ports. Because the kernel has two versions, this is not a problem: Simulink sees one array for each signal, and the hardware keeps the combined port. The method works for the Mono, RGB, YUV 4:2:2 and YUV 4:4:4 formats.</p>
+<h2 id="common-problems">Common Problems</h2>
+<p><strong>The image is scrambled.</strong> Simulink stores a matrix column by column, and C++ stores it row by row. Copy the elements as shown in Step 2.</p>
+<p><strong>A data type is not supported.</strong> The HLS Kernel block does not accept every type that the HLS library did:</p>
+<table>
+<thead>
+<tr>
+<th>Type</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bool</code></td>
+<td>Use <code>uint8_t</code> in the Simulink version of the function, and convert it to <code>bool</code> before you call the generated code</td>
+</tr>
+<tr>
+<td><code>half</code></td>
+<td>Convert to <code>single</code> outside the kernel</td>
+</tr>
+<tr>
+<td>Complex <code>double</code></td>
+<td>Convert to complex <code>single</code> outside the kernel, or split it into real and imaginary parts</td>
+</tr>
+</tbody>
+</table>
+<p>Converting to a different type can change the results and the hardware ports, so check both again.</p>
+<p><strong>The interface pragmas have no effect.</strong> Vitis Model Composer generates a wrapper around a kernel that is a template, and Vitis HLS then ignores the pragmas inside the kernel (warning <code>HLS 207-7032</code>). Write array sizes and types as fixed values in the kernel, as in this guide.</p>
+<p><strong>Some HLS library blocks remain in the model.</strong> Blocks outside the subsystem, such as an HLS data type conversion, are not migrated. Replace them with Simulink blocks or with another kernel.</p>
+<p><strong>The interfaces do not match the Interface Spec block.</strong> Some settings are ignored if the block is inside a nested subsystem instead of directly inside the one you export. Compare with the ports that the original design generated.</p>
+<p><strong>The Import step reports that <code>result</code> is not assigned.</strong> The C++ code did not compile. Check for missing headers and search paths.</p>
+<h2 id="checklist">Checklist</h2>
+<ul class="task-list">
+<li><label><input type="checkbox" />The migrated model gives the same output as the original, for real input data</label></li>
+<li><label><input type="checkbox" />C synthesis completes without errors</label></li>
+<li><label><input type="checkbox" />The top module has the same ports as the original</label></li>
+<li><label><input type="checkbox" />No HLS library blocks remain in the model</label></li>
+<li><label><input type="checkbox" />The original model and its results are archived, because 2027.1 cannot run them</label></li>
+</ul>
+<hr />
+<p>Copyright (c) 2026 Advanced Micro Devices, Inc.</p>
+<p>Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at</p>
+<pre><code>http://www.apache.org/licenses/LICENSE-2.0</code></pre>
+<p>Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.</p>
+<style type='text/css'>body {
+font: 400 16px/1.5 "Helvetica Neue", Helvetica, Arial, sans-serif;
+color: #111;
+background-color: #fdfdfd;
+-webkit-text-size-adjust: 100%;
+-webkit-font-feature-settings: "kern" 1;
+-moz-font-feature-settings: "kern" 1;
+-o-font-feature-settings: "kern" 1;
+font-feature-settings: "kern" 1;
+font-kerning: normal;
+padding: 30px;
+}
+
+@media only screen and (max-width: 600px) {
+body {
+padding: 5px;
+}
+
+body > #content {
+padding: 0px 20px 20px 20px !important;
+}
+}
+
+body > #content {
+margin: 0px;
+max-width: 900px;
+border: 1px solid #e1e4e8;
+padding: 10px 40px;
+padding-bottom: 20px;
+border-radius: 2px;
+margin-left: auto;
+margin-right: auto;
+}
+
+hr {
+color: #bbb;
+background-color: #bbb;
+height: 1px;
+flex: 0 1 auto;
+margin: 1em 0;
+padding: 0;
+border: none;
+}
+
+/**
+* Links
+*/
+a {
+color: #0366d6;
+text-decoration: none; }
+a:visited {
+color: #0366d6; }
+a:hover {
+color: #0366d6;
+text-decoration: underline; }
+
+pre {
+background-color: #f6f8fa;
+border-radius: 3px;
+font-size: 85%;
+line-height: 1.45;
+overflow: auto;
+padding: 16px;
+}
+
+/**
+* Code blocks
+*/
+
+code {
+background-color: rgba(27,31,35,.05);
+border-radius: 3px;
+font-size: 85%;
+margin: 0;
+word-wrap: break-word;
+padding: .2em .4em;
+font-family: SFMono-Regular,Consolas,Liberation Mono,Menlo,Courier,monospace;
+}
+
+pre > code {
+background-color: transparent;
+border: 0;
+display: inline;
+line-height: inherit;
+margin: 0;
+overflow: visible;
+padding: 0;
+word-wrap: normal;
+font-size: 100%;
+}
+
+
+/**
+* Blockquotes
+*/
+blockquote {
+margin-left: 30px;
+margin-top: 0px;
+margin-bottom: 16px;
+border-left-width: 3px;
+padding: 0 1em;
+color: #828282;
+border-left: 3px solid #e8e8e8;
+padding-left: 15px;
+font-size: 18px;
+letter-spacing: -1px;
+font-style: italic;
+}
+blockquote * {
+font-style: normal !important;
+letter-spacing: 0;
+color: #6a737d !important;
+}
+
+/**
+* Tables
+*/
+table {
+border-spacing: 2px;
+display: block;
+font-size: 14px;
+overflow: auto;
+width: 100%;
+margin-bottom: 16px;
+border-spacing: 0;
+border-collapse: collapse;
+}
+
+td {
+padding: 6px 13px;
+border: 1px solid #dfe2e5;
+}
+
+th {
+font-weight: 600;
+padding: 6px 13px;
+border: 1px solid #dfe2e5;
+}
+
+tr {
+background-color: #fff;
+border-top: 1px solid #c6cbd1;
+}
+
+table tr:nth-child(2n) {
+background-color: #f6f8fa;
+}
+
+/**
+* Others
+*/
+
+img {
+max-width: 100%;
+}
+
+p {
+line-height: 24px;
+font-weight: 400;
+font-size: 16px;
+color: #24292e; }
+
+ul {
+margin-top: 0; }
+
+li {
+color: #24292e;
+font-size: 16px;
+font-weight: 400;
+line-height: 1.5; }
+
+li + li {
+margin-top: 0.25em; }
+
+* {
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+color: #24292e; }
+
+a:visited {
+color: #0366d6; }
+
+h2, h3 {
+border-bottom: 1px solid #eaecef;
+color: #111;
+/* Darker */ }
+
+h1 {
+color: black;
+border-bottom: 1px solid #eaecef;
+}
+</style>
+</body>
+</html>
