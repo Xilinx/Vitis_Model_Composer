@@ -68,7 +68,7 @@ function y = DEScfg_axi(k,m,e)
     nPhases = 2;
     Rate = 3;
     initialDelay = 16;
-    Time = kron((initialDelay:Rate:(nBlk*nPhases*Rate + initialDelay-1) - ones(1,nPhases*nBlk)), [1 1]) + repmat([0 1], 1, nPhases*nBlk);
+    Time = kron(initialDelay + Rate*(0:nPhases*nBlk-1), [1 1]) + repmat([0 1], 1, nPhases*nBlk);
     % Message time series
     y.M = timeseries(kron(paddedMsg, uint32([1 0])), Time, 'Name', 'Msg');
     % AXI Stream _tvalid
